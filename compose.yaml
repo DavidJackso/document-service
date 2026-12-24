@@ -1,0 +1,11 @@
+services:
+  api:
+    build: .
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN}
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    volumes:
+      - documents:/data
+volumes:
+  documents:
