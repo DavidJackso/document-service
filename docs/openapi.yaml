@@ -1,0 +1,154 @@
+openapi: 3.0.3
+info:
+  title: Document service
+  version: 1.0.0
+servers:
+  - url: /api
+paths:
+  /register:
+    post:
+      summary: Register with the administrator token
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [login, pswd, token]
+              properties:
+                token: {type: string}
+                login: {type: string, pattern: '^[A-Za-z0-9]{8,}$'}
+                pswd: {type: string, format: password, minLength: 8}
+      responses:
+        '200': {description: Registered login in response.login}
+        default: {$ref: '#/components/responses/Error'}
+  /auth:
+    post:
+      summary: Start a session
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [login, pswd]
+              properties:
+                login: {type: string}
+                pswd: {type: string, format: password}
+      responses:
+        '200': {description: Session token in response.token}
+        default: {$ref: '#/components/responses/Error'}
+  /auth/{token}:
+    delete:
+      summary: Revoke a session
+      parameters:
+        - {in: path, name: token, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Revoked}
+        default: {$ref: '#/components/responses/Error'}
+  /docs:
+    post:
+      summary: Upload a file or JSON
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [meta]
+              properties:
+                meta:
+                  type: string
+                  example: '{"token":"session","name":"note","file":false,"public":false,"grant":[]}'
+                  description: JSON string. Include mime when file is true.
+                json: {type: string, description: JSON text}
+                file: {type: string, format: binary}
+      responses:
+        '200': {description: Uploaded data.json and/or data.file}
+        default: {$ref: '#/components/responses/Error'}
+    get:
+      summary: List visible documents by name and creation time
+      parameters:
+        - {$ref: '#/components/parameters/Token'}
+        - {$ref: '#/components/parameters/Login'}
+        - {$ref: '#/components/parameters/Key'}
+        - {$ref: '#/components/parameters/Value'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Document metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      docs:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: {type: string}
+                            name: {type: string}
+                            mime: {type: string}
+                            created: {type: string}
+                            public: {type: boolean}
+                            file: {type: boolean}
+                            grant: {type: array, items: {type: string}}
+        default: {$ref: '#/components/responses/Error'}
+    head:
+      summary: List headers
+      parameters:
+        - {$ref: '#/components/parameters/Token'}
+        - {$ref: '#/components/parameters/Login'}
+        - {$ref: '#/components/parameters/Key'}
+        - {$ref: '#/components/parameters/Value'}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200': {description: Headers only}
+  /docs/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Token'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Download file or JSON
+      responses:
+        '200':
+          description: Original MIME for files or JSON wrapped in data
+          content:
+            application/json:
+              schema: {type: object, properties: {data: {}}}
+            '*/*':
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Error'}
+    head:
+      summary: Document headers
+      responses:
+        '200': {description: Headers only}
+    delete:
+      summary: Delete own document
+      responses:
+        '200': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  parameters:
+    Token: {name: token, in: query, required: true, schema: {type: string}}
+    Login: {name: login, in: query, schema: {type: string}}
+    Key: {name: key, in: query, schema: {type: string, enum: [id, name, mime, created, public, file, grant]}}
+    Value: {name: value, in: query, schema: {type: string}}
+    Limit: {name: limit, in: query, schema: {type: integer, minimum: 1}}
+  responses:
+    Error:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: {type: integer}
+                  text: {type: string}
