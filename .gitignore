@@ -1,0 +1,4 @@
+/docserver
+/documents.db*
+.env
+/api
